@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FDE Tracker</title>
+<script src="./state.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{--bg:#0e1015;--panel:#161922;--panel2:#1d212c;--line:#2a2f3c;--text:#e7e9ef;--muted:#98a1b3;--accent:#7c9cff;--ok:#3ecf8e;--warn:#f5b041;--bad:#f2555a;--r:12px;
+font-family:Inter,system-ui,-apple-system,"Segoe UI","Noto Sans Arabic",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6}
+header{position:sticky;top:0;z-index:5;background:rgba(14,16,21,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 28px}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.id{font-weight:700;color:var(--accent)}
+h1{font-size:18px;margin:0;flex:1;min-width:200px}
+.badge{padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--panel2);white-space:nowrap}
+.deep{color:var(--ok)}.standard{color:var(--accent)}.sprint{color:var(--bad)}
+.bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .4s}
+.steps{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.step{flex:1;min-width:100px;padding:7px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:11px;color:var(--muted)}
+.step b{display:block;font-size:13px;color:var(--text)}
+.step.done{border-color:var(--ok)}.step.in_progress{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.step.skipped{opacity:.45}
+main{display:grid;grid-template-columns:190px 1fr;gap:24px;padding:24px 28px;max-width:1400px;margin:auto}
+nav{position:sticky;top:160px;align-self:start}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:8px}
+nav a:hover{background:var(--panel);color:var(--text)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:20px;scroll-margin-top:170px}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:18px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.pre{white-space:pre-wrap}.muted{color:var(--muted)}.empty{color:var(--muted);font-style:italic}
+code,pre.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+pre.code{background:#0b0d12;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:start;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px}
+.st{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.st.done,.st.answered,.st.clear{color:var(--ok)}.st.in_progress,.st.open,.st.ambiguous{color:var(--warn)}
+.st.blocked,.st.untestable{color:var(--bad)}.st.new{color:var(--accent)}
+.tl{border-inline-start:2px solid var(--line);margin-inline-start:6px;padding-inline-start:18px}
+.tl>div{position:relative;margin-bottom:14px}
+.tl>div:before{content:"";position:absolute;inset-inline-start:-25px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.next{border-color:var(--accent);background:rgba(124,156,255,.08)}
+.blocker{border-color:var(--bad);background:rgba(242,85,90,.08)}
+.lp{border-inline-start:3px solid var(--accent)}
+.mermaid{background:#fff;border-radius:10px;padding:12px;overflow:auto;color:#111}
+.proto img{max-width:100%;border-radius:8px;border:1px solid var(--line)}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-size:12px}
+@media(max-width:900px){main{grid-template-columns:1fr}nav{display:none}}
+</style>
+</head>
+<body>
+<header id="hdr"></header>
+<main><nav id="nav"></nav><div id="content"></div></main>
+<script>
+const S = window.FDE_STATE || {};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const txt = s => s ? `<div dir="auto" class="pre">${esc(s)}</div>` : `<div class="empty">—</div>`;
+const list = (a, f) => (a && a.length) ? a.map(f).join("") : `<p class="empty">Nothing yet</p>`;
+const ul = a => (a && a.length) ? `<ul>${a.map(x => `<li dir="auto">${esc(typeof x === "string" ? x : (x.text || x.path || JSON.stringify(x)))}</li>`).join("")}</ul>` : `<p class="empty">Nothing yet</p>`;
+const st = s => `<span class="st ${esc(s)}">${esc(s || "")}</span>`;
+const table = (rows, cols) => (rows && rows.length)
+  ? `<table><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr>${rows.map(r => `<tr>${cols.map(c => `<td dir="auto">${c[2] ? c[2](r[c[1]], r) : esc(r[c[1]])}</td>`).join("")}</tr>`).join("")}</table>`
+  : `<p class="empty">Nothing yet</p>`;
+const mm = (title, code) => code ? `<h3>${esc(title)}</h3><pre class="mermaid">${esc(code)}</pre>` : "";
+const phases = S.phases || [], tasks = S.tasks || [];
+
+function progress() {
+  const w = { done: 1, skipped: 1, in_progress: .4 };
+  let sum = 0;
+  phases.forEach(p => {
+    if (p.id === "build" && p.status === "in_progress" && tasks.length) {
+      sum += tasks.filter(t => t.status === "done").length / tasks.length;
+    } else {
+      sum += w[p.status] || 0;
+    }
+  });
+  return phases.length ? Math.round(sum / phases.length * 100) : 0;
+}
+
+function daysLeft() {
+  const d = S.time?.deadline;
+  if (!d) return "no deadline";
+  const n = Math.ceil((new Date(d) - new Date()) / 864e5);
+  return n < 0 ? `${-n}d overdue` : `${n}d left · ${d}`;
+}
+
+const m = S.meta || {}, t = S.time || {}, b = S.business || {}, a = S.audit || {}, te = S.tech || {}, p = S.prototype || {};
+document.title = `${m.ticketId || "FDE"} · ${m.title || "Tracker"}`;
+
+document.getElementById("hdr").innerHTML = `
+<div class="top">
+  <span class="id">${esc(m.ticketId)}</span>
+  <h1 dir="auto">${esc(m.title || "Untitled ticket")}</h1>
+  <span class="badge">${esc(m.workType || "")}</span>
+  <span class="badge ${esc(t.mode)}">${esc(t.mode || "")} mode</span>
+  <span class="badge">${esc(daysLeft())}</span>
+  <span class="badge">${progress()}%</span>
+  ${m.url ? `<a class="badge" href="${esc(m.url)}" target="_blank" style="color:var(--accent);text-decoration:none">ticket ↗</a>` : ""}
+  <button id="ar"></button>
+</div>
+<div class="bar"><i style="width:${progress()}%"></i></div>
+<div class="steps">${phases.map(x => `<div class="step ${esc(x.status)}"><b>${esc(x.name)}</b>${esc(x.status.replace("_", " "))}</div>`).join("")}</div>`;
+
+const secs = [
+  ["overview", "Overview", `
+    <div class="grid">
+      <div class="card next"><h3 style="margin-top:0">Next action</h3>${txt(S.nextAction)}</div>
+      ${(S.blockers || []).map(x => `<div class="card blocker"><h3 style="margin-top:0">Blocked</h3>${txt(x.text)}<div class="muted">${esc(x.owner || "")} ${esc(x.since || "")}</div></div>`).join("")}
+      <div class="card"><h3 style="margin-top:0">Time</h3>Estimate ${esc(t.estimateDays)}d · available ${esc(t.availableDays)}d<div class="muted">Updated ${esc(m.updatedAt)}</div></div>
+    </div>
+    <h3>Brief</h3>${txt(b.brief || b.problem)}
+    <h3>Repo</h3><div class="muted">${esc(m.repo)} · base: ${esc((m.baseBranches || []).join(", "))} · branch: ${esc(m.featureBranch)}</div>`],
+
+  ["business", "Business", `
+    <div class="grid">
+      <div class="card"><h3 style="margin-top:0">Problem</h3>${txt(b.problem)}</div>
+      <div class="card"><h3 style="margin-top:0">Why now</h3>${txt(b.whyNow)}</div>
+      <div class="card"><h3 style="margin-top:0">Success</h3>${txt(b.successMetric)}</div>
+    </div>
+    <h3>Actors</h3>${table(b.actors, [["Who", "who"], ["Role", "role"], ["Impact", "impact"]])}
+    <div class="grid" style="margin-top:12px">
+      <div class="card"><h3 style="margin-top:0">As-is</h3>${txt(b.asIs)}</div>
+      <div class="card"><h3 style="margin-top:0">To-be</h3>${txt(b.toBe)}</div>
+    </div>
+    ${mm("Flow", b.flowDiagram)}
+    <h3>Business rules</h3>${table(b.rules, [["#", "id"], ["Rule", "text"]])}
+    <h3>Edge cases</h3>${table(b.edgeCases, [["Case", "text"], ["Handling", "handling"]])}
+    <h3>Acceptance criteria</h3>${table(b.acceptance, [["#", "id"], ["Gherkin", "gherkin", v => `<pre class="code">${esc(v)}</pre>`], ["", "status", st]])}
+    <div class="grid" style="margin-top:12px">
+      <div class="card"><h3 style="margin-top:0">In scope</h3>${ul(b.inScope)}</div>
+      <div class="card"><h3 style="margin-top:0">Out of scope</h3>${ul(b.outOfScope)}</div>
+      <div class="card"><h3 style="margin-top:0">Assumptions</h3>${ul(b.assumptions)}</div>
+    </div>
+    <h3>Benchmark</h3>${table(b.benchmark, [["Product", "product"], ["How", "how"], ["Takeaway", "takeaway"]])}
+    <h3>Reading list</h3>${table(b.readingList, [["Title", "title", (v, r) => r.link ? `<a style="color:var(--accent)" href="${esc(r.link)}" target="_blank">${esc(v)}</a>` : esc(v)], ["Why", "why"]])}
+    <h3>Teach-back</h3><div>${b.teachBack?.passed ? st("done") + " passed" : st("open") + " not yet"}</div>${ul(b.teachBack?.gaps)}`],
+
+  ["audit", "Codebase audit", `
+    <div class="muted">Snapshot: ${esc(a.snapshot || "—")}</div>
+    <div class="grid" style="margin-top:12px">
+      <div class="card"><h3 style="margin-top:0">Exists</h3>${ul(a.exists)}</div>
+      <div class="card"><h3 style="margin-top:0">Missing</h3>${ul(a.missing)}</div>
+      <div class="card"><h3 style="margin-top:0">Risks</h3>${ul(a.risks)}</div>
+    </div>
+    <h3>Entry points</h3>${table(a.entryPoints, [["Kind", "kind"], ["Path", "path", v => `<code>${esc(v)}</code>`], ["Note", "note"]])}
+    <h3>Shared components (need approval)</h3>${ul(a.sharedComponents)}
+    <h3>Conventions</h3>${ul(a.conventions)}
+    <h3>Ticket vs code mismatches</h3>${ul(a.ticketMismatches)}`],
+
+  ["tech", "Tech design", `
+    ${txt(te.summary)}
+    ${(te.diagrams || []).map(d => mm(d.title, d.mermaid)).join("")}
+    <h3>Lenses</h3>${table(te.lenses, [["Lens", "lens"], ["Verdict", "verdict"], ["Notes", "notes"]])}
+    <h3>API contract</h3>${te.apiContract ? `<pre class="code">${esc(te.apiContract)}</pre>` : `<p class="empty">Not agreed yet</p>`}
+    <h3>Decisions</h3>${list(te.decisions, d => `<div class="card" style="margin-bottom:8px"><b>${esc(d.id)} · ${esc(d.title)}</b><div class="muted pre" dir="auto">${esc(d.options)}</div><div dir="auto"><b>→</b> ${esc(d.decision)}</div><div class="muted" dir="auto">${esc(d.why)}</div></div>`)}
+    <h3>Risks</h3>${ul(te.risks)}`],
+
+  ["prototype", "Prototype", `
+    <div class="grid">
+      <div class="card"><h3 style="margin-top:0">Approach</h3>${txt(p.approach)}</div>
+      <div class="card"><h3 style="margin-top:0">How to run</h3>${p.howToRun ? `<pre class="code">${esc(p.howToRun)}</pre>` : `<p class="empty">—</p>`}</div>
+    </div>
+    <h3>States covered</h3>${ul(p.states)}
+    <h3>Screens</h3><div class="grid proto">${list(p.screenshots, s => `<figure style="margin:0"><img src="${esc(s.src || s)}" alt=""><figcaption class="muted">${esc(s.caption || "")}</figcaption></figure>`)}</div>
+    <h3>Feedback</h3>${ul(p.feedback)}
+    <h3>Decisions from the prototype</h3>${ul(p.decisions)}`],
+
+  ["build", "Build", (() => {
+    const est = tasks.reduce((x, y) => x + (+y.estimate || 0), 0);
+    const act = tasks.reduce((x, y) => x + (+y.actual || 0), 0);
+    return `<div class="muted">Estimate ${est}d · actual so far ${act}d · ${tasks.filter(x => x.status === "done").length}/${tasks.length} done</div>
+      ${table(tasks, [["#", "id"], ["Task", "title"], ["Est", "estimate"], ["Actual", "actual", v => v ?? "—"], ["", "status", st]])}`;
+  })()],
+
+  ["questions", "Open questions", table(S.openQuestions, [["#", "id"], ["Question", "q"], ["Owner", "owner"], ["Default", "default"], ["", "status", st], ["Answer", "answer"]])],
+
+  ["timeline", "Timeline", `<div class="tl">${list([...(S.timeline || [])].reverse(), x => `<div><div class="muted" style="font-size:12px">${esc(x.at)} · ${esc(x.phase)} · ${esc(x.type)}</div><div dir="auto">${esc(x.text)}</div></div>`)}</div>`],
+
+  ["learning", "Learning points", (() => {
+    const g = {};
+    (S.learning || []).forEach(l => (g[l.category] = g[l.category] || []).push(l));
+    const blocks = Object.keys(g).map(c => `<h3>${esc(c)}</h3>${g[c].map(l => `<div class="card lp" style="margin-bottom:8px"><div dir="auto"><b>${esc(l.insight)}</b></div><div dir="auto">↻ ${esc(l.nextTime)}</div><div class="muted" style="font-size:12px" dir="auto">${esc(l.evidence)}</div></div>`).join("")}`).join("");
+    return (blocks || `<p class="empty">Nothing yet</p>`) + ((S.playbook || []).length ? `<h3>Playbook for next time</h3>${ul(S.playbook)}` : "");
+  })()]
+];
+
+document.getElementById("nav").innerHTML = secs.map(s => `<a href="#${s[0]}">${s[1]}</a>`).join("");
+document.getElementById("content").innerHTML = secs.map(s => `<section id="${s[0]}"><h2>${s[1]}</h2>${s[2]}</section>`).join("");
+
+if (window.mermaid) {
+  mermaid.initialize({ startOnLoad: false, theme: "default", securityLevel: "strict" });
+  mermaid.run();
+} else {
+  document.querySelectorAll(".mermaid").forEach(n => n.className = "code");
+}
+
+let on = false;
+try { on = localStorage.getItem("fde-ar") === "1"; } catch (e) {}
+const ar = document.getElementById("ar");
+ar.textContent = on ? "Auto-refresh: on" : "Auto-refresh: off";
+ar.onclick = () => {
+  try { localStorage.setItem("fde-ar", on ? "0" : "1"); } catch (e) {}
+  location.reload();
+};
+if (on) setTimeout(() => location.reload(), 20000);
+</script>
+</body>
+</html>
