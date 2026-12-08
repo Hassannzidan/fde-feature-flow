@@ -4,7 +4,7 @@ window.FDE_STATE = {
     repo: "", baseBranches: [], featureBranch: "",
     createdAt: "", updatedAt: ""
   },
-  time: { deadline: "", estimateDays: 0, availableDays: 0, mode: "standard", weekend: [] },
+  time: { deadline: "", estimateDays: 0, availableDays: 0, mode: "standard", pace: "guided", weekend: [] },   // pace: guided | express
   currentPhase: "intake",
   phases: [
     { id: "intake",    name: "Intake",    status: "in_progress", gate: "" },
@@ -33,7 +33,8 @@ window.FDE_STATE = {
     snapshot: "",          // "test @ a1b2c3d, 2026-12-07"
     exists: [], missing: [], risks: [],
     entryPoints: [],       // { kind, path, note }
-    sharedComponents: [], conventions: [], ticketMismatches: []
+    sharedComponents: [], conventions: [], ticketMismatches: [],
+    parked: []             // noticed during the business phase, discussed in the audit
   },
   tech: {
     summary: "",
@@ -45,7 +46,7 @@ window.FDE_STATE = {
   },
   prototype: { approach: "", howToRun: "", states: [], feedback: [], decisions: [], screenshots: [] },
   tasks: [],               // { id: "T-1", title, estimate, actual, status }
-  openQuestions: [],       // { id: "Q-1", q, owner, default, status: "open|answered", answer }
+  openQuestions: [],       // { id: "Q-1", q, decider: "user|lead|client|backend owner", owner, default, status: "open|answered", answer }
   timeline: [],            // { at, phase, type, text }
   learning: [],            // { category, insight, nextTime, evidence }
   playbook: []

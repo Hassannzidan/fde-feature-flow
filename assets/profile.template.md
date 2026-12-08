@@ -38,3 +38,4 @@ Project notes at <repo>/.fde/project.md override this file for that repo.
 ## Defaults
 - Default mode when there is no deadline: standard   <!-- deep | standard | sprint -->
 - Coaching intensity: medium                          <!-- high | medium | low -->
+- Pace: guided                                        <!-- guided (one step per message, then wait) | express (steps may be batched) -->

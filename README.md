@@ -35,4 +35,4 @@ Your language, weekend, ticket systems, branch conventions and coaching level li
 
 ## Version and license
 
-Version 2.0.0. See [CHANGELOG.md](CHANGELOG.md). MIT licensed, see [LICENSE](LICENSE).
+Version 2.1.0. See [CHANGELOG.md](CHANGELOG.md). MIT licensed, see [LICENSE](LICENSE).

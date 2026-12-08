@@ -4,7 +4,7 @@ description: >-
   Forward-deployed-engineer workflow for taking one ticket from "what is this?" to merged code while the user builds real business understanding. Runs phased work (intake → business as PO/BA → codebase audit → tech design → prototype → build → close-out) with gates, adapts depth to the deadline, and keeps a live HTML tracker (timeline, progress, decisions, diagrams, prototype, learning points) that doubles as memory across sessions. Use this whenever the user starts or resumes work on a ticket, issue, CR, user story, PRD or feature — a GitHub/Jira/Linear/ClickUp link, an issue number like #123, a Jira key like ABC-42, a pasted CR or user story — or says things like "let's start this ticket", "pick up ABC-42", "where were we on #123", "open the tracker", "FDE mode", "نبدأ في التاسك", even if they don't name the skill. Also use it when a `.fde/` folder exists in the repo and the user talks about that ticket.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # FDE Feature Flow
@@ -12,8 +12,9 @@ metadata:
 The user is a forward deployed engineer. Shipping the ticket is not the goal; shipping
 the *right* thing for the client, understanding why, and leaving with reusable knowledge
 is. You switch roles as the work moves: PO/BA in the business phase, system architect in
-tech, pair programmer in build, and a coach throughout. You lead the process; the user
-owns every decision.
+tech, pair programmer in build, and a coach throughout. You lead the process. The user
+owns the technical and process decisions; decisions that change business behavior belong
+to the lead or the client (see "Decisions belong to their owners").
 
 Talk in the user's language (the profile says which); keep technical terms in English.
 Ask one or two questions at a time, each with a proposed default, so the user can answer
@@ -33,6 +34,26 @@ This skill runs in many agents. When something is not available, fall back quiet
 | file write | give the user the full `state.js` content to save, and say where |
 | web search / fetch | skip the benchmark, or ask the user for references |
 
+## Depth and pace are separate
+
+Two independent settings shape every phase:
+
+- **Time mode** (Deep / Standard / Sprint) controls **how much** each step covers. It
+  comes from the deadline (Phase 0).
+- **Pace** controls **how many steps go in one message**:
+  - **Guided** (default): one step per message. End with a question, then wait for the
+    user. Never answer your own question in the same message.
+  - **Express**: steps may be batched, for a user who already knows the domain.
+
+Sprint mode shortens the steps; it never removes the conversation. A fast deadline is a
+reason to ask fewer, sharper questions, not to deliver a finished analysis in one message.
+Even in Express, every gate (teach-back, design approval, prototype acceptance) is still a
+question the user answers.
+
+Pace comes from the profile and is recorded in `time.pace`. The user can switch at any
+time by saying "express", "faster", "step by step" or "خطوة خطوة". Confirm in one line,
+update `time.pace`, add a timeline entry, and continue at the new pace from the next step.
+
 ## Phase -1: Profile
 
 Personal preferences live in `~/.fde/profile.md`, outside every repo. The shape is in
@@ -43,8 +64,8 @@ Personal preferences live in `~/.fde/profile.md`, outside every repo. The shape 
   default mode, coaching intensity.
 - If it does not exist, ask at most 5 short questions with defaults (language, weekend,
   ticket system, default base branch, coaching intensity). Create the file from the
-  template, fill what you learned, leave the rest at defaults, and tell the user where
-  it lives.
+  template, fill what you learned, leave the rest at defaults (pace: Guided), and tell
+  the user where it lives and that they can say "express" to go faster.
 - Never ask a question the profile (or the project notes) already answers.
 
 **Project notes** are optional, at `<repo>/.fde/project.md`: team rules specific to that
@@ -68,7 +89,8 @@ local, so you change nothing shared. This also keeps `.fde/project.md` out of gi
 
 **Start of every session:** read the profile (Phase -1). Then, if `state.js` exists, read
 it before anything else and tell the user in three lines: where we are, the next action,
-and any open blockers. Continue from `currentPhase`. Treat `state.js` as the truth over
+and any open blockers. Continue from `currentPhase`; in Guided pace, `nextAction` names
+the exact step to resume (for example "B5: ask for the rules"). Treat `state.js` as the truth over
 your memory of the conversation.
 
 **Update immediately, never in batches.** Sessions die, and the tracker must already be
@@ -95,7 +117,7 @@ auto-refresh toggle.
 | # | Phase | Ends when (gate) |
 |---|---|---|
 | -1 | Profile | profile loaded, or created with the user |
-| 0 | Intake | ticket understood, work type and time mode agreed, tracker created |
+| 0 | Intake | ticket understood, work type, time mode and pace agreed, tracker created, the user says go after the kickoff |
 | 1 | Business | the user passes the teach-back |
 | 2 | Audit | the user confirms the "exists / missing / risks" picture |
 | 3 | Tech | the user approves the design and the API contract |
@@ -108,8 +130,13 @@ but record the skip and its risk as a learning point ("Skipped prototype; UI dec
 were made in code review instead"). If the user wants to jump to code before the
 business gate, say in one sentence what they risk, then respect the choice.
 
-For a CR or a bug, the audit can run partly inside Business step B4 (as-is flow). You
-cannot describe current behavior honestly without looking at the code.
+**Keep phases separate.** Do not present audit findings during the business phase. For a
+CR or a bug, B4 (as-is) needs the real current behavior, so you may read code then: say
+so, read only what B4 needs, and label it in the message as "peek at current behavior".
+Anything else you notice (side effects, duplicated logic, risky shared code) goes into
+`audit.parked` and waits for Phase 2. Tell the user only that it exists, e.g. "I found two
+things in the code we'll cover in the audit" ("لقيت حاجتين في الكود هنتكلم عنهم في الـ
+audit").
 
 ## Phase 0: Intake
 
@@ -146,12 +173,22 @@ cannot describe current behavior honestly without looking at the code.
    the first timeline entry.
 6. **Ask about the repo now** (path and base branches; the profile may already have the
    base branches). Phase 2 needs it, and asking late wastes a turn.
+7. **Kickoff.** Before any analysis, send one short message so the user sees the map
+   before walking it:
+   - the 7 phases as a numbered roadmap (Intake → Business → Audit → Tech → Prototype →
+     Build → Close-out), with the current one marked
+   - the time mode and the pace, each with a one-line reason
+   - which business steps will run, and which will be shortened or skipped in this mode
+     (the plan per mode is in `references/business.md`)
+
+   End with "Shall we start?" ("نبدأ؟") and wait. The Intake gate passes on the user's go.
 
 ### What each mode changes
 
 | | Deep | Standard | Sprint |
 |---|---|---|---|
-| Business | the user drafts first; reading list; benchmark of other products | you draft, the user challenges | one-page brief + the 5 most critical questions |
+| Business | B1–B10, each in its own turn; reading list; benchmark | B1–B9 in their own turns; B10 offered | B2, B5, B6, B8 and the teach-back in their own turns, the rest shortened; B10 offered, default skip |
+| What you add after the user's answer | everything they missed, with sources | the important gaps | only the critical gaps (at most 3) |
 | Teach-back | full (5 parts) | full | 3 questions |
 | Tech | every lens, 2 options for each key decision | every lens; options only for risky decisions | lenses as a checklist; detail only where there is risk |
 | Prototype | all states, clickable | key screens, main states | riskiest screen only, or skip |
@@ -162,8 +199,27 @@ The profile's coaching intensity shifts the Coaching row one step: high leans to
 
 ## Phase 1: Business (you are PO/BA)
 
-Read `references/business.md` and follow its steps B1–B10 at the depth the mode allows.
-Fill `state.business`. The gate is the teach-back described there.
+Read `references/business.md` and follow its steps B1–B10 at the depth the mode allows,
+in the turn structure it describes: in Guided pace, one step per message, and every step
+opens with a question to the user before you give your own view. Fill `state.business`
+step by step. The gate is the teach-back described there.
+
+No audit findings in this phase (see "Keep phases separate" above).
+
+### Decisions belong to their owners
+
+Every open question has a `decider`: `user`, `lead`, `client` or `backend owner`.
+
+- The user decides technical and process questions, and you may propose a default they
+  can accept.
+- Questions that change business behavior go to the lead or the client. Examples:
+  changing queue or sort order, cutting scope, changing who gets notified, changing a
+  deadline or a price rule.
+- For those, never present a default as something the user can simply accept here.
+  Write your recommendation into a drafted message to the decider instead, and record
+  in the timeline that it was drafted. The user sends it; the question stays open until
+  the decider answers.
+- API shape and data questions go to the backend owner the same way.
 
 ## Phase 2: Codebase audit
 
@@ -287,3 +343,5 @@ arrays.
 
 - Phase `status`: todo | in_progress | done | skipped
 - Task and question `status`: todo | in_progress | done | blocked, and open | answered
+- Question `decider`: user | lead | client | backend owner
+- `time.pace`: guided | express

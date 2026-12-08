@@ -99,6 +99,7 @@ document.getElementById("hdr").innerHTML = `
   <h1 dir="auto">${esc(m.title || "Untitled ticket")}</h1>
   <span class="badge">${esc(m.workType || "")}</span>
   <span class="badge ${esc(t.mode)}">${esc(t.mode || "")} mode</span>
+  ${t.pace ? `<span class="badge">${esc(t.pace)} pace</span>` : ""}
   <span class="badge">${esc(daysLeft())}</span>
   <span class="badge">${progress()}%</span>
   ${m.url ? `<a class="badge" href="${esc(m.url)}" target="_blank" style="color:var(--accent);text-decoration:none">ticket ↗</a>` : ""}
@@ -150,6 +151,7 @@ const secs = [
     </div>
     <h3>Entry points</h3>${table(a.entryPoints, [["Kind", "kind"], ["Path", "path", v => `<code>${esc(v)}</code>`], ["Note", "note"]])}
     <h3>Shared components (need approval)</h3>${ul(a.sharedComponents)}
+    ${arr(a.parked).length ? `<h3>Parked from the business phase</h3>${ul(a.parked)}` : ""}
     <h3>Conventions</h3>${ul(a.conventions)}
     <h3>Ticket vs code mismatches</h3>${ul(a.ticketMismatches)}`],
 
@@ -178,7 +180,7 @@ const secs = [
       ${table(tasks, [["#", "id"], ["Task", "title"], ["Est", "estimate"], ["Actual", "actual", v => v ?? "—"], ["", "status", st]])}`;
   })()],
 
-  ["questions", "Open questions", table(S.openQuestions, [["#", "id"], ["Question", "q"], ["Owner", "owner"], ["Default", "default"], ["", "status", st], ["Answer", "answer"]])],
+  ["questions", "Open questions", table(S.openQuestions, [["#", "id"], ["Question", "q"], ["Decider", "decider", v => v ? `<span class="badge">${esc(v)}</span>` : ""], ["Owner", "owner"], ["Default / recommendation", "default"], ["", "status", st], ["Answer", "answer"]])],
 
   ["timeline", "Timeline", `<div class="tl">${list(arr(S.timeline).map(obj).reverse(), x => `<div><div class="muted" style="font-size:12px">${esc(x.at)} · ${esc(x.phase)} · ${esc(x.type)}</div><div dir="auto">${esc(x.text)}</div></div>`)}</div>`],
 
