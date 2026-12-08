@@ -1,37 +1,38 @@
 # fde-feature-flow
 
-A personal agent skill for forward deployed engineers. It takes one ticket through
-phased work with gates: intake → business (PO/BA) → codebase audit → tech design → prototype → build → close-out.
-It keeps a live HTML tracker per ticket (`.fde/<ticket>/tracker.html` + `state.js`) that also serves as memory across sessions.
+An agent skill for forward deployed engineers. It takes one ticket through phased work with
+gates: intake → business (PO/BA) → codebase audit → tech design → prototype → build → close-out.
+A live HTML tracker per ticket (`.fde/<ticket>/tracker.html` + `state.js`) shows progress and doubles as memory across sessions.
+
+![Tracker with demo data](docs/tracker.png)
+
+*Demo data only.*
 
 ## Install
 
-Clone the repo, then symlink it into the Claude Code skills folder:
-
 ```sh
-git clone https://github.com/Hassannzidan/fde-feature-flow.git ~/code/fde-feature-flow
-ln -s ~/code/fde-feature-flow ~/.claude/skills/fde-feature-flow
+npx skills add Hassannzidan/fde-feature-flow
 ```
 
-On Windows, real symlinks need Developer Mode or admin. A directory junction works without
-either and behaves the same (PowerShell):
-
-```powershell
-New-Item -ItemType Junction -Path "$HOME\.claude\skills\fde-feature-flow" -Target "$HOME\code\fde-feature-flow"
-```
-
-Restart Claude Code so it picks up the new skill.
+Manual install, Windows junctions, other agents and a bootstrap prompt for agents
+without skill support: see [INSTALL.md](INSTALL.md).
 
 ## Trigger
 
 Just talk about a ticket, for example:
 
-- `نبدأ في #1399`
-- `let's start this task: <GitHub/Jira link>`
-- `where were we on #1399`
+- `let's start this ticket: <GitHub / Jira / Linear link>`
+- `pick up ABC-42`
+- `where were we on #123`
+- `open the tracker`
+- `نبدأ في التاسك #123`
 
-## Update
+## Personal settings
 
-```sh
-cd ~/code/fde-feature-flow && git pull
-```
+Your language, weekend, ticket systems, branch conventions and coaching level live in
+`~/.fde/profile.md`, never in this repo. See
+[`assets/profile.template.md`](assets/profile.template.md).
+
+## Version and license
+
+Version 2.0.0. See [CHANGELOG.md](CHANGELOG.md). MIT licensed, see [LICENSE](LICENSE).

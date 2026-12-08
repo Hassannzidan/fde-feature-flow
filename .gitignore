@@ -1,0 +1,15 @@
+# Personal data never belongs in this repo
+profile.md
+.fde/
+
+# Tracker test state and smoke-test output
+state.js
+smoke/
+*.smoke.*
+tmp/
+temp/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+node_modules/

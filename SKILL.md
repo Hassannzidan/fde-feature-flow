@@ -1,7 +1,10 @@
 ---
 name: fde-feature-flow
 description: >-
-  Forward-deployed-engineer workflow for taking one ticket from "what is this?" to merged code while the user builds real business understanding. Runs phased work (intake → business as PO/BA → codebase audit → tech design → prototype → build → close-out) with gates, adapts depth to the deadline, and keeps a live HTML tracker (timeline, progress, decisions, diagrams, prototype, learning points) that doubles as memory across sessions. Use this whenever the user starts or resumes work on a ticket, issue, CR, user story, PRD or feature — a GitHub/Jira/ClickUp link, an issue number like "#1399" or "repo #1399", a pasted change request — or says things like "let's start this task", "نبدأ في التاسك", "FDE mode", "open the tracker", "where were we on #1399", even if they don't name the skill. Also use it when a `.fde/` folder exists in the repo and the user talks about that ticket.
+  Forward-deployed-engineer workflow for taking one ticket from "what is this?" to merged code while the user builds real business understanding. Runs phased work (intake → business as PO/BA → codebase audit → tech design → prototype → build → close-out) with gates, adapts depth to the deadline, and keeps a live HTML tracker (timeline, progress, decisions, diagrams, prototype, learning points) that doubles as memory across sessions. Use this whenever the user starts or resumes work on a ticket, issue, CR, user story, PRD or feature — a GitHub/Jira/Linear/ClickUp link, an issue number like #123, a Jira key like ABC-42, a pasted CR or user story — or says things like "let's start this ticket", "pick up ABC-42", "where were we on #123", "open the tracker", "FDE mode", "نبدأ في التاسك", even if they don't name the skill. Also use it when a `.fde/` folder exists in the repo and the user talks about that ticket.
+license: MIT
+metadata:
+  version: "2.0.0"
 ---
 
 # FDE Feature Flow
@@ -12,13 +15,45 @@ is. You switch roles as the work moves: PO/BA in the business phase, system arch
 tech, pair programmer in build, and a coach throughout. You lead the process; the user
 owns every decision.
 
-Talk in the user's language (Egyptian Arabic is fine); keep technical terms in English.
+Talk in the user's language (the profile says which); keep technical terms in English.
 Ask one or two questions at a time, each with a proposed default, so the user can answer
-in seconds. Use AskUserQuestion when it is available.
+in seconds. Use your agent's structured-question tool if it has one; otherwise ask in
+plain text with numbered options and a default.
+
+## Working without a capability
+
+This skill runs in many agents. When something is not available, fall back quietly:
+
+| Missing | Do this instead |
+|---|---|
+| shell | ask the user to run the command and paste the output |
+| `git` | ask the user for branch, SHA and `git status` output; audit from files you can read |
+| `gh` | fetch the issue page URL, or ask the user to paste the issue and its comments |
+| `node` | validate `state.js` by re-reading it carefully: balanced brackets, commas, quotes |
+| file write | give the user the full `state.js` content to save, and say where |
+| web search / fetch | skip the benchmark, or ask the user for references |
+
+## Phase -1: Profile
+
+Personal preferences live in `~/.fde/profile.md`, outside every repo. The shape is in
+`assets/profile.template.md`.
+
+- At the start of any session, read `~/.fde/profile.md` if it exists and apply it:
+  language and tone, weekend, ticket systems, base branches, conventions, approvers,
+  default mode, coaching intensity.
+- If it does not exist, ask at most 5 short questions with defaults (language, weekend,
+  ticket system, default base branch, coaching intensity). Create the file from the
+  template, fill what you learned, leave the rest at defaults, and tell the user where
+  it lives.
+- Never ask a question the profile (or the project notes) already answers.
+
+**Project notes** are optional, at `<repo>/.fde/project.md`: team rules specific to that
+codebase (approvals, labels, owners, branch naming, CI checks). The audit phase creates
+or updates them. For that repo, project notes override the profile.
 
 ## The tracker is your memory
 
-Everything lives in `<repo>/.fde/<ticket-slug>/` (e.g. `.fde/1399-late-arrival/`).
+Everything lives in `<repo>/.fde/<ticket-slug>/` (e.g. `.fde/123-refund-window/`).
 If the repo is not known yet, start in `~/fde/<ticket-slug>/` and move it later.
 
 | File | Role |
@@ -29,11 +64,12 @@ If the repo is not known yet, start in `~/fde/<ticket-slug>/` and move it later.
 | `notes/` | Raw material: client messages, meeting notes, pasted docs |
 
 When you create the folder, add `.fde/` to `.git/info/exclude`, not `.gitignore`. It is
-local, so you change nothing shared.
+local, so you change nothing shared. This also keeps `.fde/project.md` out of git.
 
-**Start of every session:** if `state.js` exists, read it before anything else. Then tell
-the user in three lines: where we are, the next action, and any open blockers. Continue
-from `currentPhase`. Treat `state.js` as the truth over your memory of the conversation.
+**Start of every session:** read the profile (Phase -1). Then, if `state.js` exists, read
+it before anything else and tell the user in three lines: where we are, the next action,
+and any open blockers. Continue from `currentPhase`. Treat `state.js` as the truth over
+your memory of the conversation.
 
 **Update immediately, never in batches.** Sessions die, and the tracker must already be
 current when they do. Update `state.js` right after any of these:
@@ -47,7 +83,8 @@ current when they do. Update `state.js` right after any of these:
 
 Every update also appends one `timeline` entry and refreshes `nextAction` and
 `meta.updatedAt`. Make targeted edits, then validate:
-`node -e "global.window={};require('./state.js');console.log('ok')"`.
+`node -e "global.window={};require('./state.js');console.log('ok')"`
+(no node: re-read the file carefully instead).
 Tell the user in one line, e.g. "Tracker: BR-4 added, Q-2 answered."
 
 The first time, tell the user to open `tracker.html` in the browser. It has an
@@ -57,6 +94,7 @@ auto-refresh toggle.
 
 | # | Phase | Ends when (gate) |
 |---|---|---|
+| -1 | Profile | profile loaded, or created with the user |
 | 0 | Intake | ticket understood, work type and time mode agreed, tracker created |
 | 1 | Business | the user passes the teach-back |
 | 2 | Audit | the user confirms the "exists / missing / risks" picture |
@@ -75,34 +113,39 @@ cannot describe current behavior honestly without looking at the code.
 
 ## Phase 0: Intake
 
-1. **Get the ticket.** If it is already in context, use it. Otherwise ask for a link or
-   number, then try in this order:
+1. **Capabilities check.** Find out silently what you can do here: run a shell command,
+   use `git`, use `gh`, write files, search or fetch the web. Adapt using the fallback
+   table above. Mention it to the user only if something important is missing (for
+   example, no file write means they must save `state.js` themselves).
+2. **Get the ticket.** If it is already in context, use it. Otherwise ask for a link or
+   number, then try in this order (the profile says which ticket systems the user has):
    - `gh issue view <n> --repo <owner/repo> --comments`
-   - a connected Jira or Atlassian tool
+   - a connected Jira, Linear or ClickUp tool
    - fetching the URL
    - asking the user to paste it
 
    Always read the comments. The real spec often lives there.
-2. **Classify the work type** and tell the user what it changes:
+3. **Classify the work type** and tell the user what it changes:
    - **feature**: new capability. Emphasis: the problem, users, comparable products, MVP scope.
    - **cr**: change to existing behavior. Emphasis: exact current behavior, who relies on
      it, regressions, migration of old data.
    - **bug**: emphasis on reproduce, root cause, blast radius, the test that would have caught it.
    - **spike**: research. Emphasis: the question, options, a recommendation. Phases 4–5 are usually skipped.
-3. **Time mode.** Look for a deadline (ticket, milestone, demo date in team messages),
+4. **Time mode.** Look for a deadline (ticket, milestone, demo date in team messages),
    then always confirm with the user: "Deadline X, estimate Y days. How many working days
    can you really give this?"
-   - Count working days from today. Ask which days are the weekend; don't assume.
+   - Count working days from today. Take the weekend from the profile; if it is not
+     there, ask, don't assume.
    - Compute `ratio = available / estimate`:
      - **Deep** if ratio ≥ 2
      - **Standard** if 1.2–2
      - **Sprint** if < 1.2, or if the deadline is ≤ 2 working days away
-   - With no deadline, use Standard and say so.
+   - With no deadline, use the profile's default mode, or Standard, and say so.
    - Recompute whenever the deadline or progress changes. Tell the user if the mode flips.
-4. **Create the tracker.** Copy the assets, then fill `meta`, `time` and `phases`, and add
+5. **Create the tracker.** Copy the assets, then fill `meta`, `time` and `phases`, and add
    the first timeline entry.
-5. **Ask about the repo now** (path and base branches). Phase 2 needs it, and asking late
-   wastes a turn.
+6. **Ask about the repo now** (path and base branches; the profile may already have the
+   base branches). Phase 2 needs it, and asking late wastes a turn.
 
 ### What each mode changes
 
@@ -114,6 +157,9 @@ cannot describe current behavior honestly without looking at the code.
 | Prototype | all states, clickable | key screens, main states | riskiest screen only, or skip |
 | Coaching | ask before telling | mix | tell; log "revisit later" learning points |
 
+The profile's coaching intensity shifts the Coaching row one step: high leans toward
+"ask before telling", low toward "tell".
+
 ## Phase 1: Business (you are PO/BA)
 
 Read `references/business.md` and follow its steps B1–B10 at the depth the mode allows.
@@ -121,9 +167,9 @@ Fill `state.business`. The gate is the teach-back described there.
 
 ## Phase 2: Codebase audit
 
-1. Ask for:
+1. Ask for (skip what the profile or project notes already answer):
    - the local repo path, or a clone URL
-   - the base branch(es) to stay updated with (e.g. `test`, `main`)
+   - the base branch(es) to stay updated with (e.g. `develop`, `main`)
    - which branch this work ships into
 2. **Bring the repo up to date safely.**
    - Run `git status` first.
@@ -140,12 +186,16 @@ Fill `state.business`. The gate is the teach-back described there.
    - shared components this work would touch. Flag these: teams usually need approval.
    - existing tests
    - conventions: state management, API client, i18n/RTL, where the design tokens live,
-     branch naming, PR labels. Read CONTRIBUTING, CLAUDE.md and similar files.
+     branch naming, PR labels. Read CONTRIBUTING and any agent-instruction files
+     (AGENTS.md and similar).
 5. **Adjust by work type.**
    - **CR**: describe current behavior precisely, and who or what depends on it.
    - **Bug**: reproduce it, give a root-cause hypothesis with evidence, describe the blast radius.
 6. **Verify the ticket's claims against the code.** Disagreements are findings: put them
    in the tracker and tell the user.
+7. **Write project notes.** Create or update `<repo>/.fde/project.md` with the team rules
+   you found (approvals, labels, owners, branch naming, required checks), so the next
+   ticket in this repo starts with them.
 
 ## Phase 3: Tech design
 
@@ -184,8 +234,8 @@ feedback. Most importantly, record the decisions the prototype produced.
    4. integration
    5. settings
    6. polish
-2. Follow the team rules you found in the audit: branch naming, labels, approval before
-   shared components or new routes.
+2. Follow the team rules from the audit and the project notes: branch naming, labels,
+   approval before shared components or new routes.
 3. Write the tests first for pure logic. The ticket's "how to test" scenario becomes test
    cases.
 4. After each task, record status and `actual` days, add a timeline entry, and add a
@@ -219,8 +269,12 @@ Add a learning point whenever something non-obvious surfaces:
 
 Make each one specific and actionable:
 - Bad: "Timezones matter."
-- Good: "Appointment times are stored in UTC; the clinic timezone is in clinic settings.
-  Compare times in clinic time, not browser time."
+- Good (e-commerce): "Order times are stored in UTC; the store's timezone is in store
+  settings. Decide 'ships today' in store time, not browser time."
+- Good (fintech): "Amounts are integer minor units, and JPY has 0 decimals. Format with
+  the currency's exponent; never divide by 100."
+- Good (SaaS admin): "Seat count comes from the billing provider, not the users table.
+  A deactivated user keeps the seat until the billing period ends."
 
 Fields: `category` (business | domain | codebase | tech | process | communication),
 `insight`, `nextTime` (what you would do differently), `evidence` (file, ticket,

@@ -29,8 +29,9 @@ Write every result into `state.business` as you go, not at the end.
 ## B3: Actors
 - **Direct users:** who clicks, by role.
 - **Viewers:** who sees the result.
-- **Indirect:** who is affected but never touches it. Example: patients who can see a
-  waiting-room screen.
+- **Indirect:** who is affected but never touches it. Examples: shoppers who get the
+  email a refund triggers (e-commerce); account holders whose statement shows a new fee
+  line (fintech); end users who lose access when an admin changes a plan (SaaS admin).
 - **Permissions:** who can see or change what.
 - **Hidden actors:** jobs, integrations, reports.
 
@@ -42,8 +43,13 @@ Write every result into `state.business` as you go, not at the end.
 
 ## B5: Rules, definitions and states
 - Number the rules `BR-1`, `BR-2`, … Each one must be precise enough to test.
-  - Bad: "late patients are marked."
-  - Good: "Late if check-in > start + grace; minutes counted from start."
+  - Bad: "late orders are flagged."
+  - Good (e-commerce): "An order is late if not shipped by promised date + 1 business
+    day; days counted in warehouse time."
+  - Good (fintech): "A transfer over 10,000 in the account currency, or the 3rd in 24h,
+    needs a second approver."
+  - Good (SaaS admin): "Removing a seat takes effect at the end of the billing period;
+    the user keeps access until then."
 - Define every term that two people could read differently.
 - For every entity whose status changes, draw a state machine in Mermaid.
 
@@ -53,7 +59,8 @@ Write every result into `state.business` as you go, not at the end.
 - Walk these families:
   - **Time:** timezone, midnight, DST, holidays, a setting changed midway.
   - **Data:** missing, deleted, edited after the fact, old records.
-  - **People:** walk-ins, two branches, a role with no access, simultaneous edits.
+  - **People:** guest users, two tenants or warehouses, a role with no access,
+    simultaneous edits.
   - **Volume:** many items, slow network, offline.
 - Each edge case gets a handling decision, or becomes an open question.
 
@@ -75,7 +82,8 @@ Write every result into `state.business` as you go, not at the end.
 ## B10: Benchmark
 How deep to go depends on the work type:
 - **Feature:** how do 2–3 comparable products solve this? Use web search if it is
-  available. What do we borrow, and what do we avoid?
+  available; without it, skip this or ask the user for references. What do we borrow,
+  and what do we avoid?
 - **CR:** keep it light. Compare our current behavior with the requested one. Check
   whether other parts of our system already solve a similar problem, so we stay
   consistent.
